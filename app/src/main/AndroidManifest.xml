@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Core permissions. Android requires these to be requested at runtime too. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+
+    <application
+        android:allowBackup="true"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:label="Call Recorder"
+        android:theme="@style/Theme.CallRecorder">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Does the actual recording, with its own Start/Stop notification.
+             Android REQUIRES a visible notification while this runs — there is
+             no supported way to hide it. We make it low-priority/quiet instead. -->
+        <service
+            android:name=".CallRecordingService"
+            android:foregroundServiceType="microphone"
+            android:exported="false" />
+
+        <!-- Always-on watcher that detects call start/end. Needs its own
+             separate, minimum-priority notification so Android allows it to
+             keep running in the background — this is what lets call
+             detection work at all on Android 8+. -->
+        <service
+            android:name=".CallWatcherService"
+            android:foregroundServiceType="specialUse"
+            android:exported="false">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Detects active phone calls so the user can choose to record them" />
+        </service>
+
+        <receiver
+            android:name=".BootReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Detects WhatsApp calls via their notification. Requires
+             "Notification access" to be turned on manually in Settings. -->
+        <service
+            android:name=".WhatsAppCallListenerService"
+            android:label="Call Recorder"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
+        <!-- Lets other apps (a music player, WhatsApp, email) safely open a
+             recording file when you tap it in the list, without exposing
+             the app's whole storage. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="com.example.callrecorder.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+
+    </application>
+</manifest>
